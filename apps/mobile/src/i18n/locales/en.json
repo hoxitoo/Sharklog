@@ -85,7 +85,8 @@
     "limitMsg_other": "The free plan holds up to {{count}} bets. Upgrade to Pro for unlimited tracking.",
     "bankShare": "{{pct}} of bank",
     "legsCount_one": "{{count}} event",
-    "legsCount_other": "{{count}} events"
+    "legsCount_other": "{{count}} events",
+    "legsShow": "Show events"
   },
   "dashboard": {
     "today": "Today",
@@ -129,7 +130,8 @@
     "clearDay": "Clear the selected day",
     "cashFlow": "Deposits and withdrawals",
     "cashNet": "Net",
-    "cashNetHint": "Plus means more was withdrawn than deposited."
+    "cashNetHint": "Plus means more was withdrawn than deposited.",
+    "cashNone": "No deposits or withdrawals in this period."
   },
   "analytics": {
     "bySport": "By Sport",

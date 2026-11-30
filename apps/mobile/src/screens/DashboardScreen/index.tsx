@@ -228,6 +228,15 @@ function CashFlowCard({ deposited, withdrawn, net, periodLabel }: {
   const fmt = useFormatMoney();
   const { t } = useTranslation();
   const netColor = net > 0 ? colors.won : net < 0 ? colors.lost : colors.textMuted;
+  // A period without a single transfer says so, rather than three zeros.
+  if (deposited === 0 && withdrawn === 0) {
+    return (
+      <View style={cf.card}>
+        <Text style={cf.label}>{t('dashboard.cashFlow')} · {periodLabel}</Text>
+        <Text style={cf.none}>{t('dashboard.cashNone')}</Text>
+      </View>
+    );
+  }
   return (
     <View style={cf.card}>
       <Text style={cf.label}>{t('dashboard.cashFlow')} · {periodLabel}</Text>
@@ -264,6 +273,7 @@ const cf = themedStyles(() => ({
   value: { ...numeric, fontSize: SIZE.body, fontWeight: '700', color: colors.textPrimary, marginTop: 3 },
   net: { fontSize: SIZE.lead },
   hint: { fontSize: SIZE.micro, color: colors.textMuted, marginTop: SPACE.sm },
+  none: { fontSize: SIZE.caption, color: colors.textMuted, marginTop: SPACE.sm },
 }));
 
 // ── Main block: interactive per-day dashboard ────────────────────────────────

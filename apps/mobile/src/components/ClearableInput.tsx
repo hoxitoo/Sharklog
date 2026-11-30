@@ -37,6 +37,8 @@ export function ClearableInput({ containerStyle, style, value, onChangeText, ref
       {filled && (
         <TouchableOpacity
           style={s.clear}
+          // The bets search is ~36 pt tall: slop up and down to a full 44.
+          hitSlop={{ top: 4, bottom: 4 }}
           onPress={() => { haptic.selection(); onChangeText?.(''); }}
           activeOpacity={0.6}
           accessibilityRole="button"

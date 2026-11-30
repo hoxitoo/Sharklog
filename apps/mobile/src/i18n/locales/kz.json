@@ -85,7 +85,8 @@
     "limitMsg_other": "Тегін жоспар — {{count}} ставкаға дейін. Шексіз есеп үшін Pro-ға өтіңіз.",
     "bankShare": "банктің {{pct}}",
     "legsCount_one": "{{count}} оқиға",
-    "legsCount_other": "{{count}} оқиға"
+    "legsCount_other": "{{count}} оқиға",
+    "legsShow": "Оқиғаларды көрсету"
   },
   "dashboard": {
     "today": "Бүгін",
@@ -129,7 +130,8 @@
     "clearDay": "Күн таңдауын алып тастау",
     "cashFlow": "Толтырулар мен шығарулар",
     "cashNet": "Айырма",
-    "cashNetHint": "Плюс — енгізілгеннен көп шығарылды."
+    "cashNetHint": "Плюс — енгізілгеннен көп шығарылды.",
+    "cashNone": "Бұл кезеңде толтыру да, шығару да болған жоқ."
   },
   "analytics": {
     "bySport": "Спорт түрі бойынша",

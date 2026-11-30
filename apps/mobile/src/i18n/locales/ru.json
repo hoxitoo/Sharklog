@@ -95,7 +95,8 @@
     "legsCount_one": "{{count}} событие",
     "legsCount_few": "{{count}} события",
     "legsCount_many": "{{count}} событий",
-    "legsCount_other": "{{count}} события"
+    "legsCount_other": "{{count}} события",
+    "legsShow": "Показать события"
   },
   "dashboard": {
     "today": "Сегодня",
@@ -145,7 +146,8 @@
     "clearDay": "Снять выбор дня",
     "cashFlow": "Пополнения и выводы",
     "cashNet": "Разница",
-    "cashNetHint": "Плюс — выведено больше, чем внесено."
+    "cashNetHint": "Плюс — выведено больше, чем внесено.",
+    "cashNone": "За этот период пополнений и выводов не было."
   },
   "analytics": {
     "bySport": "По виду спорта",

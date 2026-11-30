@@ -34,8 +34,13 @@ export const EMPTY_BETS_QUERY: BetsQuery = {
  */
 export function sportKey(b: Pick<Bet, 'sport' | 'discipline' | 'customSport'>): string {
   if (b.sport === 'esports') return b.discipline ? `esports:${b.discipline}` : 'esports';
-  const custom = b.sport === 'other' ? b.customSport?.trim() : '';
-  return custom ? `other:${custom}` : b.sport;
+  // An empty sport (an old desktop import, kept as stored) is «Другое», as the
+  // backup repair reads it — '' is the filter's «any».
+  if (!b.sport || b.sport === 'other') {
+    const custom = b.customSport?.trim();
+    return custom ? `other:${custom}` : 'other';
+  }
+  return b.sport;
 }
 
 /** The sports that occur in the bets, most bets first — the filter's chips. */

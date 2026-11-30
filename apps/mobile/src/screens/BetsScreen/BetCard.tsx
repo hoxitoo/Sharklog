@@ -23,7 +23,7 @@ import { themedStyles } from '../../theme/themed';
 const CHIP_SLOP = hitSlopFor({ width: 36, height: 28 }, { maxHorizontal: SPACE.sm / 2 });
 const CASHOUT_SLOP = hitSlopFor(36, { maxHorizontal: SPACE.sm / 2 });
 // The legs toggle is a short line of text: tall enough to hit, no wider.
-const LEGS_SLOP = hitSlopFor({ width: 96, height: 24 }, { maxHorizontal: 0 });
+const LEGS_SLOP = hitSlopFor({ width: 96, height: 18 }, { maxHorizontal: 0 });
 
 interface Props {
   bet: Bet;
@@ -63,6 +63,8 @@ export const BetCard = React.memo(function BetCard({
   const [legsOpen, setLegsOpen] = useState(false);
   const toggleLegs = () => { haptic.selection(); setLegsOpen((v) => !v); };
   const legsLabel = legsOpen ? t('common.collapse') : t('bet.legsCount', { count: legs.length });
+  // Read aloud: what the toggle does, without the ▾ glyph.
+  const legsAction = legsOpen ? t('common.collapse') : t('bet.legsShow');
 
   // The parent can close this field without the card being told (opening the
   // cashout on another card closes this one), so the typed amount is cleared by
@@ -109,7 +111,7 @@ export const BetCard = React.memo(function BetCard({
       // On iOS the card is one element to VoiceOver and hides the toggle
       // inside it: the legs are an action of the card there.
       {...(legs.length > 0 ? {
-        accessibilityActions: [{ name: 'legs', label: legsLabel }],
+        accessibilityActions: [{ name: 'legs', label: legsAction }],
         onAccessibilityAction: (e: { nativeEvent: { actionName: string } }) => {
           if (e.nativeEvent.actionName === 'legs') toggleLegs();
         },
@@ -130,9 +132,9 @@ export const BetCard = React.memo(function BetCard({
               reads at a glance (request from a phone). Two lines at most: a
               name the user typed can be any length. */}
           <Text style={styles.sport} numberOfLines={2}>
-            {bet.customSport || sportLabel(t, bet.sport)}
+            {(bet.sport === 'other' && bet.customSport) || sportLabel(t, bet.sport)}
             {tournament ? <>{' · '}<Text style={styles.tournament}>{tournament}</Text></> : null}
-            {' · '}{bet.customBetType || betTypeLabel(t, bet.betType)}
+            {' · '}{(bet.betType === 'other' && bet.customBetType) || betTypeLabel(t, bet.betType)}
           </Text>
           {/* Open only while there are legs: an express edited into a single
               while it was open would otherwise lose its event and pick lines. */}
@@ -162,6 +164,7 @@ export const BetCard = React.memo(function BetCard({
               onPress={toggleLegs}
               activeOpacity={0.7}
               accessibilityRole="button"
+              accessibilityLabel={legsAction}
               accessibilityState={{ expanded: legsOpen }}
             >
               <Text style={styles.legsToggleText}>{legsLabel} {legsOpen ? '▴' : '▾'}</Text>

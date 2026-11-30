@@ -731,6 +731,16 @@ export function AddBetScreen() {
       ...(data.betType === 'other' && data.customBetType.trim() ? { customBetType: data.customBetType.trim() } : {}),
       ...(data.strategy === 'other' && data.customStrategy.trim() ? { customStrategy: data.customStrategy.trim() } : {}),
     };
+    // On EDIT the store merges {...bet, ...updates}: a field emptied or switched
+    // off must be passed as undefined, or the old value survives. «Фрибет»
+    // switched off kept the bet a freebet — its loss counted as nothing — and an
+    // erased note, tournament or own name of a sport came back (review
+    // 2026-11-30). `extras` and `isFreebet` below put back what is set.
+    const editClears = {
+      notes: undefined, tournament: undefined,
+      customSport: undefined, customBetType: undefined, customStrategy: undefined,
+      isFreebet: isFreebet ? true : undefined,
+    } as unknown as Partial<Bet>; // undefined on purpose: the key clears the stored value
     // On EDIT, an emptied closing-odds field must actively clear the stored value —
     // a plain {...bet, ...updates} merge would otherwise keep the old one.
     const closingOddsClear = { closingOdds: closingOddsVal > 1 ? closingOddsVal : undefined } as Partial<Bet>;
@@ -773,8 +783,7 @@ export function AddBetScreen() {
           event, pick, odds: oddsVal, stake: stakeVal,
           sport: data.sport, betType: data.betType, strategy: data.strategy,
           status: data.status, bookmaker: data.bookmaker,
-          date: dateVal, time: timeVal, ...extras, ...closingOddsClear, ...cashoutClear,
-          ...(isFreebet ? { isFreebet: true } : {}),
+          date: dateVal, time: timeVal, ...editClears, ...extras, ...closingOddsClear, ...cashoutClear,
         });
       } else {
         addBet({
@@ -830,8 +839,7 @@ export function AddBetScreen() {
           event, pick: pickStr, odds: combinedOdds, stake: stakeVal,
           sport: expressSport, betType: 'express', strategy: data.strategy,
           status: data.status, bookmaker: data.bookmaker,
-          date: dateVal, time: timeVal, ...expressExtras, ...closingOddsClear, ...cashoutClear,
-          ...(isFreebet ? { isFreebet: true } : {}),
+          date: dateVal, time: timeVal, ...editClears, ...expressExtras, ...closingOddsClear, ...cashoutClear,
         });
       } else {
         addBet({

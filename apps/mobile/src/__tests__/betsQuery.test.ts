@@ -189,6 +189,13 @@ describe('the sport filter — as the team badge in the bet form names it', () =
     );
   });
 
+  it('files an empty sport (old data kept as stored) under «Другое», not under «any»', () => {
+    const blank = bet({ sport: '' as never, discipline: undefined });
+    expect(sportKey(blank)).toBe('other');
+    expect(betsSports([blank, other])).toEqual(['other']);
+    expect(applyBetsQuery([blank, cs], q({ sport: 'other' }))).toEqual([blank]);
+  });
+
   it('lists the sports in the bets, most bets first, a name once whatever its case', () => {
     expect(betsSports(all)).toEqual(['esports:csgo', 'other:Шахматы', 'esports:dota2', 'esports', 'hockey', 'other']);
   });

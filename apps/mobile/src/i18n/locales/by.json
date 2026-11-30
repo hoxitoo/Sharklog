@@ -95,7 +95,8 @@
     "legsCount_one": "{{count}} падзея",
     "legsCount_few": "{{count}} падзеі",
     "legsCount_many": "{{count}} падзей",
-    "legsCount_other": "{{count}} падзеі"
+    "legsCount_other": "{{count}} падзеі",
+    "legsShow": "Паказаць падзеі"
   },
   "dashboard": {
     "today": "Сёння",
@@ -145,7 +146,8 @@
     "clearDay": "Зняць выбар дня",
     "cashFlow": "Папаўненні і вывады",
     "cashNet": "Розніца",
-    "cashNetHint": "Плюс — выведзена больш, чым унесена."
+    "cashNetHint": "Плюс — выведзена больш, чым унесена.",
+    "cashNone": "За гэты перыяд папаўненняў і вывадаў не было."
   },
   "analytics": {
     "bySport": "Па відзе спорту",
