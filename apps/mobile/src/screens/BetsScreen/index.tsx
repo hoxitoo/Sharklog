@@ -5,7 +5,9 @@ import {
   View, SectionList, TouchableOpacity, RefreshControl, Image,
   Animated, Easing, Keyboard, type NativeScrollEvent, type NativeSyntheticEvent,
 } from 'react-native';
-import { AppText as Text, AppTextInput as TextInput } from '../../components/AppText';
+import { AppText as Text } from '../../components/AppText';
+import { ClearableInput } from '../../components/ClearableInput';
+import { sportKeyLabel } from '../../utils/labels';
 import type { TextInput as TextInputRef } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useFormatMoney } from '../../utils/useFormatMoney';
@@ -309,7 +311,10 @@ export function BetsScreen({ filter, onClearFilter }: {
     return null;
   }, [filter, bets, t]);
 
-  const queryLabel = useMemo(() => describeBetsQuery(query, oddsFormat), [query, oddsFormat]);
+  const queryLabel = useMemo(
+    () => describeBetsQuery(query, oddsFormat, undefined, (key) => sportKeyLabel(t, key)),
+    [query, oddsFormat, t],
+  );
 
   const sections = useMemo(() => {
     let result = [...bets];
@@ -544,8 +549,9 @@ export function BetsScreen({ filter, onClearFilter }: {
             </TouchableOpacity>
           </View>
 
-          <TextInput
+          <ClearableInput
             ref={setSearchRef}
+            containerStyle={styles.searchWrap}
             style={styles.search}
             placeholder={t('bet.searchPlaceholder')}
             placeholderTextColor={colors.textMuted}
@@ -707,9 +713,8 @@ export function BetsScreen({ filter, onClearFilter }: {
 
 const styles = themedStyles(() => ({
   container: { flex: 1, backgroundColor: colors.bg },
+  searchWrap: { marginHorizontal: SPACE.lg, marginBottom: SPACE.sm },
   search: {
-    marginHorizontal: SPACE.lg,
-    marginBottom: SPACE.sm,
     backgroundColor: colors.bgCard,
     borderRadius: RADIUS.sm,
     paddingHorizontal: SPACE.md,

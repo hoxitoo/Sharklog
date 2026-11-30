@@ -483,6 +483,34 @@ export interface TeamStats {
   lastTournament: string;
 }
 
+/** One event of an accumulator, as stored: the event, its pick token, its own odds (decimal, as text). */
+export interface StoredLeg {
+  event: string;
+  pick: string;
+  odds?: string;
+}
+
+/**
+ * The events of an accumulator. The bet stores them in its `event` as
+ * "M80 vs NRG|1.10 / NaVi vs G2|1.85" (each leg's own odds after a `|`) and
+ * their picks in `pick` as "П1 / ТБ 2.5" — or the old "Экспресс", which names
+ * none. Empty for a single, and for an express that does not split into two
+ * legs. One reader for the bet form (editing the legs) and the card (showing
+ * them). Only the first leg's sport is stored, so a leg carries none.
+ */
+export function expressLegs(bet: Pick<Bet, 'betType' | 'event' | 'pick'>): StoredLeg[] {
+  if (bet.betType !== 'express') return [];
+  const parts = bet.event.split(' / ');
+  if (parts.length < 2) return [];
+  const picks = bet.pick && bet.pick !== PICK.EXPRESS ? bet.pick.split(' / ') : [];
+  return parts.map((p, i) => {
+    const [ev, odds] = p.trim().split('|');
+    const leg: StoredLeg = { event: (ev ?? p).trim(), pick: picks[i] ?? '' };
+    if (odds && odds.trim()) leg.odds = odds.trim();
+    return leg;
+  });
+}
+
 // Shared: extract team names from a single event leg (no pick filtering)
 function extractLegTeams(leg: string): string[] {
   const cleaned = (leg.split('|')[0] ?? leg).trim();

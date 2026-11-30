@@ -1,12 +1,14 @@
 import { useMemo, useState } from 'react';
 import { View, ScrollView, TouchableOpacity, KeyboardAvoidingView, Platform } from 'react-native';
 import { AppText as Text, AppTextInput as TextInput } from '../../components/AppText';
+import { ClearableInput } from '../../components/ClearableInput';
 import { useNavigation } from '@react-navigation/native';
 import { useBetsStore } from '../../store/betsStore';
 import { useBetsQuery } from '../../components/BetsQueryContext';
 import { DateField } from '../../components/DateField';
 import { Field, inputStyle } from '../../components/FormField';
-import { EMPTY_BETS_QUERY, betsVocabulary, suggest, countBetsQuery, type BetsQuery } from '../../utils/betsQuery';
+import { EMPTY_BETS_QUERY, betsVocabulary, betsSports, suggest, countBetsQuery, type BetsQuery } from '../../utils/betsQuery';
+import { sportKeyLabel } from '../../utils/labels';
 import { colors } from '../../theme/colors';
 import { SPACE, RADIUS, TOUCH } from '../../theme/layout';
 import { SIZE, numeric } from '../../theme/typography';
@@ -60,6 +62,8 @@ export function BetsFilterScreen() {
   const set = (k: keyof BetsQuery) => (v: string) => setDraft((d) => ({ ...d, [k]: v }));
 
   const vocab = useMemo(() => betsVocabulary(bets), [bets]);
+  const sports = useMemo(() => betsSports(bets), [bets]);
+  const pickSport = (key: string) => { haptic.selection(); setDraft((d) => ({ ...d, sport: key })); };
   const active = countBetsQuery(draft, oddsFormat);
 
   function apply() {
@@ -79,8 +83,35 @@ export function BetsFilterScreen() {
           contentContainerStyle={s.body}
           showsVerticalScrollIndicator={false}
         >
+          {/* The sports in the bets, as the team badge in the bet form names
+              them — CS2, Dota 2, Хоккей (request from a phone). Chips, not a
+              field: there are a handful, and each is one tap. */}
+          {sports.length > 0 && (
+            <Field style={s.field} label={t('filters.sport')} hint={t('filters.sportHint')}>
+              <View style={s.chips}>
+                {['', ...sports].map((key) => {
+                  const on = draft.sport.toLowerCase() === key.toLowerCase();
+                  return (
+                    <TouchableOpacity
+                      key={key || 'any'}
+                      style={[s.chip, on && s.chipOn]}
+                      onPress={() => pickSport(key)}
+                      activeOpacity={0.75}
+                      accessibilityRole="button"
+                      accessibilityState={{ selected: on }}
+                    >
+                      <Text style={[s.chipText, on && s.chipTextOn]} numberOfLines={1}>
+                        {key ? sportKeyLabel(t, key) : t('filters.anyM')}
+                      </Text>
+                    </TouchableOpacity>
+                  );
+                })}
+              </View>
+            </Field>
+          )}
+
           <Field style={s.field} label={t('filters.tournament')} hint={t('filters.tournamentHint')}>
-            <TextInput
+            <ClearableInput
               style={inputStyle}
               placeholder={t('filters.anyM')}
               placeholderTextColor={colors.textMuted}
@@ -92,7 +123,7 @@ export function BetsFilterScreen() {
           </Field>
 
           <Field style={s.field} label={t('filters.team')} hint={t('filters.teamHint')}>
-            <TextInput
+            <ClearableInput
               style={inputStyle}
               placeholder={t('filters.anyF')}
               placeholderTextColor={colors.textMuted}
@@ -186,6 +217,8 @@ const s = themedStyles(() => ({
     borderWidth: 1, borderColor: colors.border,
   },
   chipText: { fontSize: SIZE.body, color: colors.textPrimary },
+  chipOn: { borderColor: colors.purple, backgroundColor: colors.purpleDim },
+  chipTextOn: { color: colors.purpleText, fontWeight: '600' },
   note: { fontSize: SIZE.micro, color: colors.textMuted, lineHeight: 15 },
   footer: {
     flexDirection: 'row', gap: SPACE.sm,

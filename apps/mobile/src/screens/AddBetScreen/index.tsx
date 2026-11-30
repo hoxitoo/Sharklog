@@ -12,7 +12,7 @@ import type { RouteProp } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import type { Sport, BetType, Strategy, BetStatus, EsportsDiscipline, TeamSuggestion, Bet } from '@sharklog/core';
 import {
-  SPORTS, BET_TYPES, STRATEGIES, ESPORTS_DISCIPLINES, PICK, parseMoneyInput,
+  SPORTS, BET_TYPES, STRATEGIES, ESPORTS_DISCIPLINES, PICK, parseMoneyInput, expressLegs,
   impliedProbability, kellyFraction, expectedValue, recommendedStake, inPlanOdds, stakeOverPlan, strategyPlan, strategySince, activeStrategy, bankAtBetTime, combineExpressOdds, formatOddsAs, CURRENT_SCHEMA_VERSION, FREE_LIMITS, toYmd, stepProbability, side1x2,
   teamsFromBets, parseClock, choiceAfterPick, choiceAfterClear, type PickSource,
 } from '@sharklog/core';
@@ -463,22 +463,19 @@ export function AddBetScreen() {
     const defSport: Sport = source?.sport ?? 'football';
     const defDiscipline: EsportsDiscipline = source?.discipline ?? 'csgo';
     if (source?.betType === 'express') {
-      const eventParts = source.event.split(' / ');
-      // pick field stores per-leg picks as "П1 / ТБ 2.5", OR legacy "Экспресс"
-      const pickParts = (source.pick && source.pick !== PICK.EXPRESS)
-        ? source.pick.split(' / ')
-        : [];
-      if (eventParts.length >= 2) {
-        return eventParts.map((p, i) => {
-          // Support stored odds in event: "M80 vs NRG|1.10"
-          const [eventStr, storedOdds] = p.trim().split('|');
-          const t = (eventStr ?? p).trim().split(' vs ');
+      // "M80 vs NRG|1.10 / NaVi vs G2|1.85" with picks "П1 / ТБ 2.5" (or the
+      // old "Экспресс") — the same reader as the card's legs (core expressLegs).
+      const stored = expressLegs(source);
+      if (stored.length >= 2) {
+        return stored.map((leg, i) => {
+          const storedOdds = leg.odds;
+          const t = leg.event.split(' vs ');
           return {
             team1: t[0]?.trim() ?? '',
             team2: t[1]?.trim() ?? '',
             odds: storedOdds ? legFieldText(storedOdds, oddsFormat) : '',
             ...(storedOdds ? { stored: storedOdds } : {}),
-            pick: pickParts[i] ?? '',
+            pick: leg.pick,
             sport: defSport,
             discipline: defDiscipline,
             // Only the first leg's sport is stored — the user's; the others

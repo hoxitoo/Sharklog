@@ -5,7 +5,7 @@ import { AppText as Text } from '../../components/AppText';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import { calcDashboard, isInTilt, calcDailyBreakdown, currentBank, summarizeDays, toYmd, activeStrategy, strategyPlan, playedOrder, newestPlayedFirst, calcHeatmap, heatLevel } from '@sharklog/core';
+import { calcDashboard, isInTilt, calcDailyBreakdown, currentBank, summarizeDays, cashFlow, toYmd, activeStrategy, strategyPlan, playedOrder, newestPlayedFirst, calcHeatmap, heatLevel } from '@sharklog/core';
 import type { Bet, DayStats, HeatDay } from '@sharklog/core';
 import { useBetsStore, effectiveTiltThreshold } from '../../store/betsStore';
 import { colors, signalInk, signalTint, toneSurface } from '../../theme/colors';
@@ -213,6 +213,57 @@ const tc = themedStyles(() => ({
   metaRow: { flexDirection: 'row', alignItems: 'center', gap: SPACE.xs, marginTop: SPACE.md },
   meta: { fontSize: SIZE.caption, color: colors.textMuted },
   metaDot: { fontSize: SIZE.caption, color: colors.border },
+}));
+
+// ── Money in and out over the period ──────────────────────────────────────────
+
+/**
+ * Deposits against withdrawals for the chosen period (request from a phone):
+ * whether, all told, more money went into the bookmaker than came out. A plus
+ * is more taken out than put in. Reconciliations are neither (cashFlow, core).
+ */
+function CashFlowCard({ deposited, withdrawn, net, periodLabel }: {
+  deposited: number; withdrawn: number; net: number; periodLabel: string;
+}) {
+  const fmt = useFormatMoney();
+  const { t } = useTranslation();
+  const netColor = net > 0 ? colors.won : net < 0 ? colors.lost : colors.textMuted;
+  return (
+    <View style={cf.card}>
+      <Text style={cf.label}>{t('dashboard.cashFlow')} · {periodLabel}</Text>
+      <View style={cf.row}>
+        <View style={cf.cell}>
+          <Text style={cf.cellLabel}>{t('bankroll.deposited')}</Text>
+          <Text style={cf.value} numberOfLines={1} adjustsFontSizeToFit>{fmt(deposited)}</Text>
+        </View>
+        <View style={cf.cell}>
+          <Text style={cf.cellLabel}>{t('bankroll.withdrawn')}</Text>
+          <Text style={cf.value} numberOfLines={1} adjustsFontSizeToFit>{fmt(withdrawn)}</Text>
+        </View>
+        <View style={cf.cell}>
+          <Text style={cf.cellLabel}>{t('dashboard.cashNet')}</Text>
+          <Text style={[cf.value, cf.net, { color: netColor }]} numberOfLines={1} adjustsFontSizeToFit>
+            {net > 0 ? '+' : ''}{fmt(net)}
+          </Text>
+        </View>
+      </View>
+      <Text style={cf.hint}>{t('dashboard.cashNetHint')}</Text>
+    </View>
+  );
+}
+
+const cf = themedStyles(() => ({
+  card: {
+    ...cardSurface,
+    padding: SPACE.lg, marginHorizontal: SPACE.lg, marginBottom: SPACE.md,
+  },
+  label: { fontSize: SIZE.caption, color: colors.textMuted, textTransform: 'uppercase', letterSpacing: 0.5 },
+  row: { flexDirection: 'row', gap: SPACE.sm, marginTop: SPACE.sm },
+  cell: { flex: 1 },
+  cellLabel: { fontSize: SIZE.micro, color: colors.textMuted },
+  value: { ...numeric, fontSize: SIZE.body, fontWeight: '700', color: colors.textPrimary, marginTop: 3 },
+  net: { fontSize: SIZE.lead },
+  hint: { fontSize: SIZE.micro, color: colors.textMuted, marginTop: SPACE.sm },
 }));
 
 // ── Main block: interactive per-day dashboard ────────────────────────────────
@@ -460,6 +511,20 @@ export function DashboardScreen() {
   // one such won bet took its whole P&L off the dashboard's bank.
   const bankTotal = useMemo(() => currentBank(bankroll.transactions, bets), [bankroll.transactions, bets]);
 
+  // Deposits against withdrawals over the period. Today is in the key: the
+  // window ends today, and the screen lives past midnight. Not shown to a
+  // book that never recorded a deposit or a withdrawal.
+  const today = toYmd(new Date());
+  const flow = useMemo(
+    () => cashFlow(bankroll.transactions, periodCutoff(period)),
+    [bankroll.transactions, period, today],
+  );
+  const hasTransfers = useMemo(
+    () => bankroll.transactions.some((tx) => tx.type === 'deposit' || tx.type === 'withdrawal'),
+    [bankroll.transactions],
+  );
+  const periodLabel = t(PERIOD_OPTIONS.find((p) => p.key === period)?.label ?? '');
+
   // The 5 most recently ENTERED bets, newest first — once per change of the
   // bets, not on every render (a period toggle, an expanded chart).
   const last5 = useMemo(() => newestEntered(filteredBets, 5), [filteredBets]);
@@ -531,9 +596,13 @@ export function DashboardScreen() {
         betCount={periodSummary.betCount}
         activeDays={periodSummary.activeDays}
         pendingCount={stats.pendingCount}
-        periodLabel={t(PERIOD_OPTIONS.find((p) => p.key === period)?.label ?? '')}
+        periodLabel={periodLabel}
         onBankPress={() => { haptic.selection(); navigation.navigate('Bankroll'); }}
       />
+
+      {hasTransfers && (
+        <CashFlowCard deposited={flow.deposited} withdrawn={flow.withdrawn} net={flow.net} periodLabel={periodLabel} />
+      )}
 
       <DailyDashboardCard days={last10} onExpand={() => { haptic.selection(); setExpanded(true); }} />
 
