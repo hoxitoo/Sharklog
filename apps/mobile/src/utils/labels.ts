@@ -44,6 +44,21 @@ export function teamSportLabel(t: TFunction, team: { sport?: Sport; discipline?:
   return sportLabel(t, team.sport);
 }
 
+/**
+ * The name of a sport as the bets filter keys it (betsQuery `sportKey`):
+ * «CS2», «Dota 2», «Хоккей», a sport the user named — by that name. An esports
+ * bet whose game is «Другое» says it is esports, or it would read as the sport
+ * «Другое».
+ */
+export function sportKeyLabel(t: TFunction, key: string): string {
+  if (key.startsWith('esports:')) {
+    const d = key.slice('esports:'.length);
+    return d === 'other_esports' ? `${sportLabel(t, 'esports')} · ${disciplineLabel(t, d)}` : disciplineLabel(t, d);
+  }
+  if (key.startsWith('other:')) return key.slice('other:'.length);
+  return sportLabel(t, key as Sport);
+}
+
 /** Stored pick token → its display key. Longest-first is not needed: no token is a prefix of another. */
 const PICK_KEYS: Array<[string, string]> = [
   [PICK.HOME, 'picks.home'], [PICK.AWAY, 'picks.away'], [PICK.DRAW, 'picks.draw'],

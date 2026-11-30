@@ -2,7 +2,7 @@ import { CURRENT_SCHEMA_VERSION } from '../constants/index';
 import { describe, it, expect } from 'vitest';
 import { combineExpressOdds } from '../utils/formatters';
 import { migrate } from '../utils/migrations';
-import { betPnl } from '../utils/stats';
+import { betPnl, expressLegs } from '../utils/stats';
 import type { Bet } from '../types/bet';
 
 describe('combineExpressOdds', () => {
@@ -68,5 +68,27 @@ describe('migration v2 → v3', () => {
   it('does not re-run once applied', () => {
     const out = migrate({ version: 3, bets: [{ ...express, odds: 2.337 }] });
     expect(out.bets[0]!.odds).toBe(2.337);
+  });
+});
+
+describe('expressLegs — the events of an accumulator, as the card and the form read them', () => {
+  const express = (event: string, pick: string) => ({ betType: 'express' as const, event, pick });
+
+  it('splits the events, their picks and each leg\'s own odds', () => {
+    expect(expressLegs(express('M80 vs NRG|1.10 / NaVi vs G2|1.85', 'П1 / ТБ 2.5'))).toEqual([
+      { event: 'M80 vs NRG', pick: 'П1', odds: '1.10' },
+      { event: 'NaVi vs G2', pick: 'ТБ 2.5', odds: '1.85' },
+    ]);
+  });
+
+  it('reads an old express: no leg odds, the pick «Экспресс» naming none', () => {
+    expect(expressLegs(express('A vs B / C vs D / E vs F', 'Экспресс'))).toEqual([
+      { event: 'A vs B', pick: '' }, { event: 'C vs D', pick: '' }, { event: 'E vs F', pick: '' },
+    ]);
+  });
+
+  it('has no legs for a single, nor for an express that does not split', () => {
+    expect(expressLegs({ betType: '1X2', event: 'A vs B|1.5 / C vs D', pick: 'П1' })).toEqual([]);
+    expect(expressLegs(express('A vs B|1.5', 'П1'))).toEqual([]);
   });
 });

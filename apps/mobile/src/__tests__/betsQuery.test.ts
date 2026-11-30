@@ -1,7 +1,8 @@
 import type { Bet } from '@sharklog/core';
 import {
-  EMPTY_BETS_QUERY, applyBetsQuery, betsVocabulary, countBetsQuery, describeBetsQuery, suggest,
+  EMPTY_BETS_QUERY, applyBetsQuery, betsVocabulary, betsSports, countBetsQuery, describeBetsQuery, sportKey, suggest,
 } from '../utils/betsQuery';
+import { sportKeyLabel } from '../utils/labels';
 
 function bet(over: Partial<Bet> = {}): Bet {
   return {
@@ -168,5 +169,55 @@ describe('describeBetsQuery', () => {
   it('stays silent about a half-typed date, which is not being filtered on', () => {
     // Otherwise the chip claims a filter the list is not applying.
     expect(describeBetsQuery(q({ dateFrom: '2026-0' }))).toBeNull();
+  });
+});
+
+describe('the sport filter — as the team badge in the bet form names it', () => {
+  // Request from a phone: CS2, Dota 2, Хоккей in the bets filter.
+  const cs = bet({ discipline: 'csgo' });
+  const dota = bet({ discipline: 'dota2' });
+  const oldEsports = bet({ discipline: undefined });
+  const hockey = bet({ sport: 'hockey', discipline: 'csgo' }); // moved from esports: the discipline stays, unused
+  const chess = bet({ sport: 'other', discipline: undefined, customSport: 'Шахматы' });
+  const chess2 = bet({ sport: 'other', discipline: undefined, customSport: 'шахматы ' });
+  const other = bet({ sport: 'other', discipline: undefined });
+  const all = [cs, dota, oldEsports, hockey, chess, chess2, other, bet({ discipline: 'csgo' })];
+
+  it('files a bet under its game, its sport, or the name the user gave it', () => {
+    expect([cs, dota, oldEsports, hockey, chess, other].map(sportKey)).toEqual(
+      ['esports:csgo', 'esports:dota2', 'esports', 'hockey', 'other:Шахматы', 'other'],
+    );
+  });
+
+  it('files an empty sport (old data kept as stored) under «Другое», not under «any»', () => {
+    const blank = bet({ sport: '' as never, discipline: undefined });
+    expect(sportKey(blank)).toBe('other');
+    expect(betsSports([blank, other])).toEqual(['other']);
+    expect(applyBetsQuery([blank, cs], q({ sport: 'other' }))).toEqual([blank]);
+  });
+
+  it('lists the sports in the bets, most bets first, a name once whatever its case', () => {
+    expect(betsSports(all)).toEqual(['esports:csgo', 'other:Шахматы', 'esports:dota2', 'esports', 'hockey', 'other']);
+  });
+
+  it('keeps the bets of the chosen sport only, and counts as a criterion', () => {
+    expect(applyBetsQuery(all, q({ sport: 'esports:csgo' }))).toEqual([cs, all[7]]);
+    expect(applyBetsQuery(all, q({ sport: 'hockey' }))).toEqual([hockey]);
+    expect(applyBetsQuery(all, q({ sport: 'other:ШАХМАТЫ' }))).toEqual([chess, chess2]);
+    expect(applyBetsQuery(all, q({ sport: '' }))).toBe(all);
+    expect(countBetsQuery(q({ sport: 'hockey', team: 'Aurora' }))).toBe(2);
+  });
+
+  it('names the sport on the chip above the list', () => {
+    expect(describeBetsQuery(q({ sport: 'esports:dota2', tournament: 'TI' }), 'decimal', '2026-09-01', (k) => `[${k}]`))
+      .toBe('[esports:dota2] · TI');
+  });
+
+  it('labels a key the way the badge does — and an esports «Другое» as esports', () => {
+    const t = ((key: string, o?: { defaultValue?: string }) => ({
+      'sports.hockey': 'Хоккей', 'sports.esports': 'Киберспорт', 'disciplines.other': 'Другое',
+    } as Record<string, string>)[key] ?? o?.defaultValue ?? key) as never;
+    expect(['esports:csgo', 'esports:dota2', 'esports', 'hockey', 'other:Шахматы', 'esports:other_esports', 'mma']
+      .map((k) => sportKeyLabel(t, k))).toEqual(['CS2', 'Dota 2', 'Киберспорт', 'Хоккей', 'Шахматы', 'Киберспорт · Другое', 'mma']);
   });
 });

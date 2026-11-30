@@ -221,6 +221,33 @@ export interface DailySummary {
   avgBetsPerActiveDay: number;
 }
 
+/**
+ * Money put into the book and taken out of it: deposits and withdrawals
+ * entered after `cutoff` — a YYYY-MM-DD day, exclusive, as the period chips
+ * give it (the phone's periodCutoff); null — all time. A reconciliation is
+ * neither: it corrects the book, no money moves. `net` is withdrawn −
+ * deposited — above zero, more came out than went in. A transfer whose date
+ * does not read is counted for all time only.
+ */
+export function cashFlow(
+  transactions: BankrollTransaction[],
+  cutoff: string | null = null,
+): { deposited: number; withdrawn: number; net: number } {
+  let deposited = 0;
+  let withdrawn = 0;
+  for (const tx of transactions) {
+    if (tx.type !== 'deposit' && tx.type !== 'withdrawal') continue;
+    if (cutoff !== null) {
+      // The local day of the moment it was entered, as the day series files it.
+      const d = new Date(tx.date);
+      if (Number.isNaN(d.getTime()) || toYmd(d) <= cutoff) continue;
+    }
+    if (tx.type === 'deposit') deposited += tx.amount;
+    else withdrawn += tx.amount;
+  }
+  return { deposited, withdrawn, net: withdrawn - deposited };
+}
+
 export function summarizeDays(days: DayStats[]): DailySummary {
   let turnover = 0, pnl = 0, wonAmount = 0, lostAmount = 0, betCount = 0, activeDays = 0;
   let bestDay: DayStats | null = null;

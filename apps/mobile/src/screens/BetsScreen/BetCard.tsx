@@ -1,10 +1,10 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { cardSurface } from '../../components/Card';
 import { SPACE, RADIUS, hitSlopFor } from '../../theme/layout';
 import { View, TouchableOpacity } from 'react-native';
 import { AppText as Text, AppTextInput as TextInput } from '../../components/AppText';
 import type { Bet } from '@sharklog/core';
-import { parseMoneyInput, betPnl } from '@sharklog/core';
+import { parseMoneyInput, betPnl, expressLegs } from '@sharklog/core';
 import { sportLabel, betTypeLabel, pickLabel, displayEvent } from '../../utils/labels';
 import { useFormatMoney, useCurrencySymbol } from '../../utils/useFormatMoney';
 import { useOddsFormat } from '../../utils/useOdds';
@@ -22,6 +22,8 @@ import { themedStyles } from '../../theme/themed';
 // it sideways — otherwise the right edge of "W" would fire "L".
 const CHIP_SLOP = hitSlopFor({ width: 36, height: 28 }, { maxHorizontal: SPACE.sm / 2 });
 const CASHOUT_SLOP = hitSlopFor(36, { maxHorizontal: SPACE.sm / 2 });
+// The legs toggle is a short line of text: tall enough to hit, no wider.
+const LEGS_SLOP = hitSlopFor({ width: 96, height: 18 }, { maxHorizontal: 0 });
 
 interface Props {
   bet: Bet;
@@ -54,6 +56,15 @@ export const BetCard = React.memo(function BetCard({
   const oddsFormat = useOddsFormat();
   // Inline cashout entry: the amount is typed here rather than in the full editor.
   const [cashoutText, setCashoutText] = useState('');
+  // An accumulator's events, opened on the card itself (request from a phone):
+  // who each leg backs and at what odds, without going into the editor. The
+  // card's own tap stays the action wheel, as on every other card.
+  const legs = useMemo(() => expressLegs(bet), [bet.betType, bet.event, bet.pick]);
+  const [legsOpen, setLegsOpen] = useState(false);
+  const toggleLegs = () => { haptic.selection(); setLegsOpen((v) => !v); };
+  const legsLabel = legsOpen ? t('common.collapse') : t('bet.legsCount', { count: legs.length });
+  // Read aloud: what the toggle does, without the ▾ glyph.
+  const legsAction = legsOpen ? t('common.collapse') : t('bet.legsShow');
 
   // The parent can close this field without the card being told (opening the
   // cashout on another card closes this one), so the typed amount is cleared by
@@ -97,6 +108,14 @@ export const BetCard = React.memo(function BetCard({
       // navigate to the editor and discard the in-progress input.
       onPress={cashoutOpen ? undefined : () => onPress(bet)}
       activeOpacity={cashoutOpen ? 1 : 0.8}
+      // On iOS the card is one element to VoiceOver and hides the toggle
+      // inside it: the legs are an action of the card there.
+      {...(legs.length > 0 ? {
+        accessibilityActions: [{ name: 'legs', label: legsAction }],
+        onAccessibilityAction: (e: { nativeEvent: { actionName: string } }) => {
+          if (e.nativeEvent.actionName === 'legs') toggleLegs();
+        },
+      } : {})}
     >
       {/* The right edge carries the outcome — green won, red lost, amber pending,
           violet refund/cashout — so a scroll reads without stopping at the badge.
@@ -113,12 +132,44 @@ export const BetCard = React.memo(function BetCard({
               reads at a glance (request from a phone). Two lines at most: a
               name the user typed can be any length. */}
           <Text style={styles.sport} numberOfLines={2}>
-            {bet.customSport || sportLabel(t, bet.sport)}
+            {(bet.sport === 'other' && bet.customSport) || sportLabel(t, bet.sport)}
             {tournament ? <>{' · '}<Text style={styles.tournament}>{tournament}</Text></> : null}
-            {' · '}{bet.customBetType || betTypeLabel(t, bet.betType)}
+            {' · '}{(bet.betType === 'other' && bet.customBetType) || betTypeLabel(t, bet.betType)}
           </Text>
-          <Text style={styles.event} numberOfLines={1}>{displayEvent(bet.event)}</Text>
-          <Text style={styles.pick}>{pickLabel(t, bet.pick)}</Text>
+          {/* Open only while there are legs: an express edited into a single
+              while it was open would otherwise lose its event and pick lines. */}
+          {legsOpen && legs.length > 0 ? (
+            legs.map((leg, i) => {
+              const price = leg.odds ? Number(leg.odds) : NaN;
+              return (
+                <View key={i} style={[styles.leg, i > 0 && styles.legNext]}>
+                  <Text style={styles.legEvent} numberOfLines={2}>{i + 1}. {leg.event}</Text>
+                  <View style={styles.legLine}>
+                    <Text style={styles.legPick} numberOfLines={1}>{leg.pick ? pickLabel(t, leg.pick) : '—'}</Text>
+                    {price > 1 ? <Text style={styles.legOdds}>{oddsBadge(price, oddsFormat)}</Text> : null}
+                  </View>
+                </View>
+              );
+            })
+          ) : (
+            <>
+              <Text style={styles.event} numberOfLines={1}>{displayEvent(bet.event)}</Text>
+              <Text style={styles.pick} numberOfLines={legs.length > 0 ? 1 : undefined}>{pickLabel(t, bet.pick)}</Text>
+            </>
+          )}
+          {legs.length > 0 && (
+            <TouchableOpacity
+              style={styles.legsToggle}
+              hitSlop={LEGS_SLOP}
+              onPress={toggleLegs}
+              activeOpacity={0.7}
+              accessibilityRole="button"
+              accessibilityLabel={legsAction}
+              accessibilityState={{ expanded: legsOpen }}
+            >
+              <Text style={styles.legsToggleText}>{legsLabel} {legsOpen ? '▴' : '▾'}</Text>
+            </TouchableOpacity>
+          )}
         </View>
         <View style={styles.right}>
           <Text style={styles.odds}>{oddsBadge(bet.odds, oddsFormat)}</Text>
@@ -260,6 +311,14 @@ const styles = themedStyles(() => ({
   tournament: { fontSize: SIZE.caption, fontWeight: '600', color: colors.textSecondary },
   event: { fontSize: SIZE.lead, fontWeight: '600', color: colors.textPrimary, marginBottom: 2 },
   pick: { fontSize: SIZE.body, color: colors.accent },
+  leg: { paddingVertical: 2 },
+  legNext: { marginTop: SPACE.xs, paddingTop: SPACE.xs, borderTopWidth: 1, borderTopColor: colors.border },
+  legEvent: { fontSize: SIZE.body, fontWeight: '600', color: colors.textPrimary },
+  legLine: { flexDirection: 'row', alignItems: 'baseline', gap: SPACE.sm, marginTop: 1 },
+  legPick: { flexShrink: 1, fontSize: SIZE.caption, color: colors.accent },
+  legOdds: { ...numeric, fontSize: SIZE.caption, fontWeight: '600', color: colors.textSecondary },
+  legsToggle: { alignSelf: 'flex-start', marginTop: SPACE.xs, paddingVertical: 2 },
+  legsToggleText: { fontSize: SIZE.caption, fontWeight: '600', color: colors.purpleText },
   odds: { ...numeric, fontSize: SIZE.title, fontWeight: '700', color: colors.textPrimary },
   stake: { ...numeric, fontSize: SIZE.body, color: colors.textSecondary, marginTop: 2 },
   pnl: { ...numeric, fontSize: SIZE.body, fontWeight: '600', marginTop: 2 },

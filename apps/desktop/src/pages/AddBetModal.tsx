@@ -347,11 +347,19 @@ export function AddBetModal({ editBet, onClose }: Props) {
       ...(status === 'cashout' && cashoutKopecks > 0 ? { cashoutAmount: cashoutKopecks } : {}),
     };
     if (editBet) {
+      // The store merges {...bet, ...updates}: a field emptied or switched off
+      // must be passed as undefined, or the old value survives (an erased note,
+      // a cash-out amount after the bet left «cashout»). `extras` puts back
+      // what is set.
+      const clears = {
+        notes: undefined, tournament: undefined, cashoutAmount: undefined,
+        customSport: undefined, customBetType: undefined, customStrategy: undefined,
+      } as unknown as Partial<Bet>; // undefined on purpose: the key clears the stored value
       updateBet(editBet.id, {
         event, pick: computedPick, odds: oddsNum, stake: stakeKopecks,
         sport, betType, strategy, status, bookmaker,
         date: date || defaultDate, time: time || defaultTime,
-        ...extras,
+        ...clears, ...extras,
       });
     } else {
       addBet({

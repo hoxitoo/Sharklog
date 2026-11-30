@@ -11,6 +11,8 @@ import { dayMonth } from './calendar';
  * to 1. Parsing happens once, here, at the moment the filter is applied.
  */
 export interface BetsQuery {
+  /** A sport as `sportKey` names it — '' for any. */
+  sport: string;
   tournament: string;
   team: string;
   oddsFrom: string;
@@ -20,8 +22,39 @@ export interface BetsQuery {
 }
 
 export const EMPTY_BETS_QUERY: BetsQuery = {
-  tournament: '', team: '', oddsFrom: '', oddsTo: '', dateFrom: '', dateTo: '',
+  sport: '', tournament: '', team: '', oddsFrom: '', oddsTo: '', dateFrom: '', dateTo: '',
 };
+
+/**
+ * The sport a bet is filed under in the filter — what the badge of a team in
+ * the bet form says (request from a phone: CS2, Dota 2, Хоккей): an esports
+ * bet's discipline, a sport the user named («Другое») by its own name, any
+ * other its sport. An express is filed under its first event's sport — the
+ * only one stored. Custom names compare without case.
+ */
+export function sportKey(b: Pick<Bet, 'sport' | 'discipline' | 'customSport'>): string {
+  if (b.sport === 'esports') return b.discipline ? `esports:${b.discipline}` : 'esports';
+  // An empty sport (an old desktop import, kept as stored) is «Другое», as the
+  // backup repair reads it — '' is the filter's «any».
+  if (!b.sport || b.sport === 'other') {
+    const custom = b.customSport?.trim();
+    return custom ? `other:${custom}` : 'other';
+  }
+  return b.sport;
+}
+
+/** The sports that occur in the bets, most bets first — the filter's chips. */
+export function betsSports(bets: Bet[]): string[] {
+  const seen = new Map<string, { key: string; count: number }>();
+  for (const b of bets) {
+    const key = sportKey(b);
+    const id = key.toLowerCase();
+    const hit = seen.get(id);
+    if (hit) hit.count += 1;
+    else seen.set(id, { key, count: 1 });
+  }
+  return [...seen.values()].sort((a, b) => b.count - a.count).map((s) => s.key);
+}
 
 /**
  * How many criteria actually filter — the badge on the filter button. An odds
@@ -30,6 +63,7 @@ export const EMPTY_BETS_QUERY: BetsQuery = {
  */
 export function countBetsQuery(q: BetsQuery, format: OddsFormat = 'decimal'): number {
   return [
+    q.sport !== '',
     q.tournament.trim() !== '',
     q.team.trim() !== '',
     oddsBound(q.oddsFrom, format) != null,
@@ -77,9 +111,11 @@ export function applyBetsQuery(bets: Bet[], q: BetsQuery, format: OddsFormat = '
   let to = ymd(q.dateTo);
   if (from && to && from > to) [from, to] = [to, from];
 
-  if (!tournament && !team && lo == null && hi == null && !from && !to) return bets;
+  const sport = q.sport.toLowerCase();
+  if (!sport && !tournament && !team && lo == null && hi == null && !from && !to) return bets;
 
   return bets.filter((b) => {
+    if (sport && sportKey(b).toLowerCase() !== sport) return false;
     // Substring, because the tournament is typed from memory and the stored
     // name carries a season: "StarLadder" has to find "StarLadder StarSeries
     // Fall 26", which was the whole bug.
@@ -163,8 +199,14 @@ function short(ymdStr: string, withYear: boolean): string {
  * Symbols rather than words (`× ≥1.5`, `01.09 →`): the values are the point,
  * and a chip on one line has no room to spend on prose.
  */
-export function describeBetsQuery(q: BetsQuery, format: OddsFormat = 'decimal', today: string = toYmd(new Date())): string | null {
+export function describeBetsQuery(
+  q: BetsQuery,
+  format: OddsFormat = 'decimal',
+  today: string = toYmd(new Date()),
+  sportName: (key: string) => string = (key) => key,
+): string | null {
   const parts: string[] = [];
+  if (q.sport) parts.push(sportName(q.sport));
   if (q.tournament.trim()) parts.push(q.tournament.trim());
   if (q.team.trim()) parts.push(q.team.trim());
 

@@ -12,7 +12,7 @@ import type { RouteProp } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import type { Sport, BetType, Strategy, BetStatus, EsportsDiscipline, TeamSuggestion, Bet } from '@sharklog/core';
 import {
-  SPORTS, BET_TYPES, STRATEGIES, ESPORTS_DISCIPLINES, PICK, parseMoneyInput,
+  SPORTS, BET_TYPES, STRATEGIES, ESPORTS_DISCIPLINES, PICK, parseMoneyInput, expressLegs,
   impliedProbability, kellyFraction, expectedValue, recommendedStake, inPlanOdds, stakeOverPlan, strategyPlan, strategySince, activeStrategy, bankAtBetTime, combineExpressOdds, formatOddsAs, CURRENT_SCHEMA_VERSION, FREE_LIMITS, toYmd, stepProbability, side1x2,
   teamsFromBets, parseClock, choiceAfterPick, choiceAfterClear, type PickSource,
 } from '@sharklog/core';
@@ -463,22 +463,19 @@ export function AddBetScreen() {
     const defSport: Sport = source?.sport ?? 'football';
     const defDiscipline: EsportsDiscipline = source?.discipline ?? 'csgo';
     if (source?.betType === 'express') {
-      const eventParts = source.event.split(' / ');
-      // pick field stores per-leg picks as "П1 / ТБ 2.5", OR legacy "Экспресс"
-      const pickParts = (source.pick && source.pick !== PICK.EXPRESS)
-        ? source.pick.split(' / ')
-        : [];
-      if (eventParts.length >= 2) {
-        return eventParts.map((p, i) => {
-          // Support stored odds in event: "M80 vs NRG|1.10"
-          const [eventStr, storedOdds] = p.trim().split('|');
-          const t = (eventStr ?? p).trim().split(' vs ');
+      // "M80 vs NRG|1.10 / NaVi vs G2|1.85" with picks "П1 / ТБ 2.5" (or the
+      // old "Экспресс") — the same reader as the card's legs (core expressLegs).
+      const stored = expressLegs(source);
+      if (stored.length >= 2) {
+        return stored.map((leg, i) => {
+          const storedOdds = leg.odds;
+          const t = leg.event.split(' vs ');
           return {
             team1: t[0]?.trim() ?? '',
             team2: t[1]?.trim() ?? '',
             odds: storedOdds ? legFieldText(storedOdds, oddsFormat) : '',
             ...(storedOdds ? { stored: storedOdds } : {}),
-            pick: pickParts[i] ?? '',
+            pick: leg.pick,
             sport: defSport,
             discipline: defDiscipline,
             // Only the first leg's sport is stored — the user's; the others
@@ -734,6 +731,16 @@ export function AddBetScreen() {
       ...(data.betType === 'other' && data.customBetType.trim() ? { customBetType: data.customBetType.trim() } : {}),
       ...(data.strategy === 'other' && data.customStrategy.trim() ? { customStrategy: data.customStrategy.trim() } : {}),
     };
+    // On EDIT the store merges {...bet, ...updates}: a field emptied or switched
+    // off must be passed as undefined, or the old value survives. «Фрибет»
+    // switched off kept the bet a freebet — its loss counted as nothing — and an
+    // erased note, tournament or own name of a sport came back (review
+    // 2026-11-30). `extras` and `isFreebet` below put back what is set.
+    const editClears = {
+      notes: undefined, tournament: undefined,
+      customSport: undefined, customBetType: undefined, customStrategy: undefined,
+      isFreebet: isFreebet ? true : undefined,
+    } as unknown as Partial<Bet>; // undefined on purpose: the key clears the stored value
     // On EDIT, an emptied closing-odds field must actively clear the stored value —
     // a plain {...bet, ...updates} merge would otherwise keep the old one.
     const closingOddsClear = { closingOdds: closingOddsVal > 1 ? closingOddsVal : undefined } as Partial<Bet>;
@@ -776,8 +783,7 @@ export function AddBetScreen() {
           event, pick, odds: oddsVal, stake: stakeVal,
           sport: data.sport, betType: data.betType, strategy: data.strategy,
           status: data.status, bookmaker: data.bookmaker,
-          date: dateVal, time: timeVal, ...extras, ...closingOddsClear, ...cashoutClear,
-          ...(isFreebet ? { isFreebet: true } : {}),
+          date: dateVal, time: timeVal, ...editClears, ...extras, ...closingOddsClear, ...cashoutClear,
         });
       } else {
         addBet({
@@ -833,8 +839,7 @@ export function AddBetScreen() {
           event, pick: pickStr, odds: combinedOdds, stake: stakeVal,
           sport: expressSport, betType: 'express', strategy: data.strategy,
           status: data.status, bookmaker: data.bookmaker,
-          date: dateVal, time: timeVal, ...expressExtras, ...closingOddsClear, ...cashoutClear,
-          ...(isFreebet ? { isFreebet: true } : {}),
+          date: dateVal, time: timeVal, ...editClears, ...expressExtras, ...closingOddsClear, ...cashoutClear,
         });
       } else {
         addBet({

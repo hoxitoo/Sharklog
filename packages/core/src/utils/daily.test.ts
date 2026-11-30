@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { calcDailyBreakdown, parseClock, summarizeDays, toYmd } from './daily';
+import { calcDailyBreakdown, cashFlow, parseClock, summarizeDays, toYmd } from './daily';
 import type { Bet, BankrollTransaction } from '../types/bet';
 
 let _id = 0;
@@ -234,3 +234,28 @@ describe('calcDailyBreakdown, cached', () => {
   });
 });
 
+
+describe('cashFlow — deposits and withdrawals in a period', () => {
+  const at = (y: number, m: number, d: number) => new Date(y, m - 1, d, 12).toISOString();
+  const txs: BankrollTransaction[] = [
+    { id: 'd1', type: 'deposit', amount: 50_000_00, date: at(2026, 10, 1) },
+    { id: 'w1', type: 'withdrawal', amount: 20_000_00, date: at(2026, 10, 20) },
+    { id: 'a1', type: 'adjustment', amount: -3_000_00, date: at(2026, 10, 21) },
+    { id: 'w2', type: 'withdrawal', amount: 45_000_00, date: at(2026, 10, 28) },
+    { id: 'x', type: 'deposit', amount: 7_00, date: 'вчера' },
+  ];
+
+  it('all time: everything paid in and taken out, a reconciliation neither', () => {
+    expect(cashFlow(txs)).toEqual({ deposited: 50_007_00, withdrawn: 65_000_00, net: 14_993_00 });
+  });
+
+  it('a period: entered after the cutoff day — a date that does not read is left out', () => {
+    expect(cashFlow(txs, '2026-10-20')).toEqual({ deposited: 0, withdrawn: 45_000_00, net: 45_000_00 });
+    expect(cashFlow(txs, '2026-10-19')).toEqual({ deposited: 0, withdrawn: 65_000_00, net: 65_000_00 });
+    expect(cashFlow(txs, '2026-09-30').net).toBe(15_000_00);
+  });
+
+  it('is below zero when more went in than came out', () => {
+    expect(cashFlow(txs.slice(0, 2)).net).toBe(-30_000_00);
+  });
+});
