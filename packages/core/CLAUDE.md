@@ -22,6 +22,8 @@ utils/
   stats.ts            — calcDashboard, calcByField, calcByOddsRange, calcByDayOfWeek,
                         calcByHour, isInTilt, calcByTournament, calcByTeam, parseEventTeams, betPnl
                         betPnl(bet) — реализованный P&L одной ставки в копейках (общий хелпер)
+                        expressLegs(bet) → StoredLeg[] — ноги экспресса (событие, исход, кэф ноги текстом) из «A vs B|1.85 /
+                        C vs D|2.10» и «П1 / ТБ 2.5»; один разбор у карточки и у формы правки
                         side1x2(pick, team2) — сторона 1X2 сохранённого исхода для формы правки (обе формы)
                         getPickedTeams(event, pick) — внутренний хелпер: возвращает только команды,
                         на которые поставил игрок (П1/П2/Ф1/Ф2 и прямые имена); используется в calcByTeam
@@ -34,6 +36,7 @@ utils/
   daily.ts            — calcDailyBreakdown/summarizeDays/toYmd — подневная статистика для дашборда
                         (cumPnl/balance всегда по всей истории; toYmd — локальная дата, не toISOString)
                         DayStats.adjustments — сверки отдельным бакетом, вне «внесено/выведено»
+                        cashFlow(txs, cutoff) — внесено / выведено / разница (выведено − внесено) после дня cutoff; сверки — нет
                         normalizeTime(raw) — ведущее время ячейки CSV → HH:MM; parseClock(text) — строгое время из
                         поля формы (весь текст, часы ≤ 23, минуты ≤ 59, точка вместо двоеточия), иначе null
   betsCsv.ts          — buildBetsCSV / importBetsFromCSV / importBetsFromRows / parseAmount

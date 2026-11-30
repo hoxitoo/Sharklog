@@ -569,7 +569,7 @@ VITE_OWNER_PRO=true
 ## Тесты
 
 ```
-packages/core         427 vitest unit tests (stats, analytics, daily, formatters, kelly, migrations,
+packages/core         433 vitest unit tests (stats, analytics, daily, formatters, kelly, migrations,
                           betsCsv x14 — round-trip / P&L / инъекция / разделители,
                           pnlBuckets x10 — границы бакетов, порядок кривой,
                           bankroll x10 — bankCash / currentBank / pendingExposure / сверки,
@@ -580,8 +580,8 @@ packages/core         427 vitest unit tests (stats, analytics, daily, formatters
                           insightsGroups x8 — дисциплина в группировках (только по esports-ставкам) и порядок по P&L,
                           betYears x16 — список лет, «без турнира», границы диаграммы, тримминг имён)
 apps/desktop           41 vitest smoke tests (betsStore x15, importBets x26)
-apps/mobile           517 jest tests (стор, стражи дизайна/тем/переводов, оплата, цели, календарь…)
-ИТОГО                  985 тестов (core 427 + desktop 41 + mobile 517, на 2026-11-15)
+apps/mobile           527 jest tests (стор, стражи дизайна/тем/переводов, оплата, цели, календарь…)
+ИТОГО                  1001 тест (core 433 + desktop 41 + mobile 527, на 2026-11-30)
 ```
 
 ---
@@ -589,9 +589,9 @@ apps/mobile           517 jest tests (стор, стражи дизайна/те
 ## Команды
 
 ```bash
-cd packages/core && npx vitest run          # 427 тестов
+cd packages/core && npx vitest run          # 433 теста
 cd apps/desktop && npx vitest run           # 41 тест
-cd apps/mobile && npm test                  # 517 тестов
+cd apps/mobile && npm test                  # 527 тестов
 
 cd apps/mobile && npx tsc --noEmit          # type-check мобилки
 cd apps/desktop && npx tsc --noEmit         # type-check десктопа
