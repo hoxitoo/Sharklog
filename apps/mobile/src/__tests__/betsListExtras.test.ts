@@ -17,7 +17,7 @@ const filter = read('screens/BetsFilterScreen/index.tsx');
 describe('an accumulator on the card', () => {
   it('opens its events in place — the card\'s own tap stays the action wheel', () => {
     expect(card).toContain('const legs = useMemo(() => expressLegs(bet)');
-    expect(card).toMatch(/\{legsOpen \? \(\s*legs\.map\(/);
+    expect(card).toMatch(/\{legsOpen && legs\.length > 0 \? \(\s*legs\.map\(/);
     expect(card).toMatch(/onPress=\{toggleLegs\}[\s\S]*?accessibilityState=\{\{ expanded: legsOpen \}\}/);
     expect(card).toContain('onPress={cashoutOpen ? undefined : () => onPress(bet)}');
     // VoiceOver sees the card as one element: the legs are its action there.

@@ -134,7 +134,9 @@ export const BetCard = React.memo(function BetCard({
             {tournament ? <>{' · '}<Text style={styles.tournament}>{tournament}</Text></> : null}
             {' · '}{bet.customBetType || betTypeLabel(t, bet.betType)}
           </Text>
-          {legsOpen ? (
+          {/* Open only while there are legs: an express edited into a single
+              while it was open would otherwise lose its event and pick lines. */}
+          {legsOpen && legs.length > 0 ? (
             legs.map((leg, i) => {
               const price = leg.odds ? Number(leg.odds) : NaN;
               return (
